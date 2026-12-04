@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.6 (2026-12-04)
+- SSR+ coexistence on its nftables backend: a boosted device's IPv4 traffic that routes into UU's tunnel skips SSR+'s redirects and its UDP drops on ports 80 and 443. Contributed by mattholy ([#18](https://github.com/xiaodoudou/luci-app-uugamebooster/issues/18)).
+- Stopping the service waits for UU's core and its guardian to exit, and kills them after five seconds. The guardian used to keep running after "off", and switching straight back on could start a new core while the old one was still exiting ([#19](https://github.com/xiaodoudou/luci-app-uugamebooster/issues/19)).
+
 ## 2.5 (2026-11-13)
 - Each boosted device is exempted from the proxy only for the routes UU sets up for that device. With two devices boosted, each was also exempted for the other's game prefixes, and that traffic went out the WAN ([#15](https://github.com/xiaodoudou/luci-app-uugamebooster/issues/15), [#16](https://github.com/xiaodoudou/luci-app-uugamebooster/issues/16)).
 - One coexistence engine, `uu-sync`, with a descriptor per proxy, replaces the three daemons and adds nikki ([#14](https://github.com/xiaodoudou/luci-app-uugamebooster/issues/14)).
