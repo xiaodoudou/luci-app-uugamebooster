@@ -758,6 +758,47 @@ stop_service() {
 	del_firewall_rule
 }
 
+# PIDs of this service's UU processes: the core, native or under qemu, and the
+# guardian it starts. Matched on path, so NetEase's own install is left alone.
+own_uu_pids() {
+	local pid cmd exe
+	for pid in $(ls -1 /proc 2>/dev/null | grep -E '^[0-9]+$'); do
+		[ "$pid" = "$$" ] && continue
+		cmd="$(cat "/proc/$pid/cmdline" 2>/dev/null | tr '\0' ' ')"
+		case "$cmd" in
+			"$RUN_DIR/xuplugin-guardian"*|"$OEM_DIR/xuplugin-guardian"*|\
+			*qemu-aarch64-static*"$OEM_DIR/"*) echo "$pid"; continue ;;
+		esac
+		exe="$(readlink "/proc/$pid/exe" 2>/dev/null)"
+		exe="${exe% (deleted)}"
+		case "$exe" in
+			"$PROG"|"$OEM_DIR/uuplugin"|"$RUN_DIR/xuplugin-guardian"|"$OEM_DIR/xuplugin-guardian")
+				echo "$pid" ;;
+		esac
+	done
+}
+
+# procd only sends TERM to the core and does not wait, and the guardian has
+# daemonized out of procd's reach. Finish both here: rc.common holds the service
+# lock until this returns, so a quick off/on cannot start a core next to them.
+service_stopped() {
+	local pid n=0 left
+
+	# Re-listed on every pass: a core the guardian respawns meanwhile gets caught.
+	for pid in $(own_uu_pids); do
+		kill "$pid" 2>/dev/null
+	done
+	while left="$(own_uu_pids)" && [ -n "$left" ] && [ "$n" -lt 5 ]; do
+		[ "$n" -gt 0 ] || uu_log "Waiting for UU to exit (pid $(echo $left))."
+		sleep 1
+		n=$((n + 1))
+		for pid in $left; do kill "$pid" 2>/dev/null; done
+	done
+	for pid in $(own_uu_pids); do
+		kill -9 "$pid" 2>/dev/null && uu_log "Force-killed UU pid $pid."
+	done
+}
+
 reload_service() {
 	# A plain "start" lets procd diff the instances and restart only those whose
 	# definition actually changed, so turning coexistence or the device list on
